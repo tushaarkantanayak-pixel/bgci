@@ -1,8 +1,10 @@
 import { MetadataRoute } from 'next';
+import { getRequestSiteUrl } from '@/lib/seo';
 
-export default function robots(): MetadataRoute.Robots {
-  const rawBaseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://games.bluebuff.in';
-  const baseUrl = rawBaseUrl.replace(/\/+$/, '');
+export const dynamic = 'force-dynamic';
+
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const baseUrl = await getRequestSiteUrl();
 
   return {
     rules: [
