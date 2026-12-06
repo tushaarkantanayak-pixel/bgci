@@ -71,12 +71,48 @@ export default function PlayStorePromoBanner() {
         target="_blank"
         rel="noopener noreferrer"
         onClick={handleBannerClick}
-        className="group relative w-full overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#0B0F19] via-[#111827] to-[#1E112A] py-2.5 px-3 sm:py-3.5 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-6 shadow-[0_8px_30px_rgba(0,0,0,0.6)] hover:shadow-[0_12px_36px_rgba(99,102,241,0.22)] border border-white/10 hover:border-violet-500/30 transition-all duration-300 transform-gpu cursor-pointer block"
+        className="group relative w-full overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#081226] via-[#1a1133] to-[#2b0f3a] py-2.5 px-3 sm:py-3.5 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-6 shadow-[0_8px_30px_rgba(0,0,0,0.65)] hover:shadow-[0_12px_36px_rgba(56,189,248,0.22)] border border-white/[0.14] hover:border-cyan-400/40 transition-all duration-300 transform-gpu cursor-pointer block"
       >
         {/* Ambient Top Glow & Neon Corner Accents */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-500/15 via-transparent to-transparent pointer-events-none" />
-        <div className="absolute -top-12 -right-12 w-36 h-36 bg-purple-600/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-12 -left-12 w-36 h-36 bg-cyan-600/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-cyan-500/20 via-transparent to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom_right,_var(--tw-gradient-stops))] from-fuchsia-500/20 via-transparent to-transparent pointer-events-none" />
+        <div className="absolute -top-12 -right-12 w-36 h-36 bg-violet-500/20 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute -bottom-12 -left-12 w-36 h-36 bg-cyan-500/20 rounded-full blur-2xl pointer-events-none" />
+
+        {/* Decorative Background SVG Waves & Gaming Accents */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 600 120"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full pointer-events-none opacity-65"
+        >
+          <defs>
+            <linearGradient id="bannerWaveGrad1" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.22" />
+              <stop offset="50%" stopColor="#A855F7" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#F43F5E" stopOpacity="0.18" />
+            </linearGradient>
+            <linearGradient id="bannerWaveGrad2" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.15" />
+              <stop offset="100%" stopColor="#818CF8" stopOpacity="0.05" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0 95 C140 55, 280 125, 430 70 C510 40, 560 55, 600 35 L600 120 L0 120 Z"
+            fill="url(#bannerWaveGrad1)"
+          />
+          <path
+            d="M0 105 C180 75, 320 110, 480 82 C540 70, 575 78, 600 68"
+            fill="none"
+            stroke="url(#bannerWaveGrad2)"
+            strokeWidth="1.5"
+          />
+          {/* Subtle floating gaming geometry */}
+          <circle cx="245" cy="24" r="3" fill="none" stroke="#38BDF8" strokeWidth="1.2" opacity="0.35" />
+          <path d="M335 20 L341 29 L329 29 Z" fill="none" stroke="#A78BFA" strokeWidth="1.2" opacity="0.35" />
+          <rect x="405" y="18" width="6" height="6" rx="1.2" fill="none" stroke="#F472B6" strokeWidth="1.2" opacity="0.3" transform="rotate(15 408 21)" />
+          <circle cx="545" cy="22" r="2" fill="#38BDF8" opacity="0.4" />
+        </svg>
 
         {/* Left Section: Tag, Text, Mascot */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 z-10 flex-1">
