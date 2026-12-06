@@ -1,6 +1,6 @@
 import { Gamepad2, Sparkles, ShieldCheck, Zap, Smartphone, Globe, HelpCircle, ChevronDown, Puzzle, Car, Trophy, Crosshair, Compass, Crown } from "lucide-react";
 import { getBentoSpanClass, getImageContainerClass } from "@/lib/bento";
-import { getInitialHomeGames, getPublishedGamesByCategory } from "@/lib/services/gameService";
+import { getInitialHomeGames, getPublishedGamesByCategory, getCachedPublishedCategories } from "@/lib/services/gameService";
 import GameCard from "@/components/game/GameCard";
 import ContinuePlayingRow from "@/components/game/ContinuePlayingRow";
 import PlayStorePromoBanner from "@/components/game/PlayStorePromoBanner";
@@ -17,10 +17,40 @@ export default async function Home() {
   const rawSiteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://games.bluebuff.in";
   const siteUrl = rawSiteUrl.replace(/\/+$/, "");
 
-  const [initialAllGames, featuredGames] = await Promise.all([
+  const [initialAllGames, featuredGames, publishedCategories] = await Promise.all([
     getInitialHomeGames(1),
     getPublishedGamesByCategory("featured"),
+    getCachedPublishedCategories(),
   ]);
+
+  const categorySections = await Promise.all(
+    publishedCategories.map(async (cat) => ({
+      slug: cat,
+      games: await getPublishedGamesByCategory(cat),
+    }))
+  );
+
+  const getCategoryIcon = (slug: string) => {
+    switch (slug.toLowerCase()) {
+      case "action": return Zap;
+      case "puzzle": return Puzzle;
+      case "racing":
+      case "driving": return Car;
+      case "sports": return Trophy;
+      case "shooting": return Crosshair;
+      case "io": return Globe;
+      case "adventure": return Compass;
+      default: return Gamepad2;
+    }
+  };
+
+  const formatCategoryHeading = (slug: string) => {
+    const lower = slug.toLowerCase();
+    if (lower === "io") return "IO Games";
+    if (lower === "3d") return "3D Games";
+    if (lower === "2d") return "2D Games";
+    return `${slug.charAt(0).toUpperCase() + slug.slice(1)} Games`;
+  };
 
   const hasGames = initialAllGames.length > 0;
 
@@ -94,8 +124,21 @@ export default async function Home() {
           />
         )}
 
-        {/* Ad Banner between Featured Games and All Games */}
+        {/* Ad Banner between Featured Games and Category Sections */}
         <BannerAd />
+
+        {/* All Category Sections with View more */}
+        {categorySections.map(({ slug, games }) =>
+          games.length > 0 ? (
+            <HorizontalGameSection
+              key={slug}
+              title={formatCategoryHeading(slug)}
+              icon={getCategoryIcon(slug)}
+              categorySlug={slug}
+              games={games}
+            />
+          ) : null
+        )}
 
         {initialAllGames.length > 0 && (
           <section className="space-y-4">

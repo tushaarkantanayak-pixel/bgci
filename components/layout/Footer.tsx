@@ -53,9 +53,9 @@ export default function Footer() {
         <div className="flex flex-col items-start gap-6 pb-6 border-b border-white/[0.06]">
 
           {/* Row 1: Brand + Play Store */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+          <div className="flex flex-row items-center justify-between gap-3 w-full">
             {/* Brand */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <Link href="/" title={`${siteName} Home`} className="shrink-0 group">
                 <Image
                   src="/logo.png"
@@ -92,7 +92,7 @@ export default function Footer() {
               href="https://play.google.com/store/apps/details?id=in.bluebuff.games"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors group self-start sm:self-auto py-0.5"
+              className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors group shrink-0 py-0.5"
               aria-label="Get it on Google Play"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">

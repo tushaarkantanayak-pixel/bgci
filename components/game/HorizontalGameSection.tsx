@@ -30,8 +30,8 @@ export default function HorizontalGameSection({
           {title}
         </h2>
         <Link
-          href={`/category/${categorySlug}`}
-          className="text-zinc-400 hover:text-white text-xs sm:text-sm font-semibold transition-colors"
+          href={`/category/${encodeURIComponent(categorySlug)}`}
+          className="relative z-10 inline-flex items-center px-2 py-1 -mr-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] active:scale-95 text-xs sm:text-sm font-semibold transition-all cursor-pointer touch-manipulation shrink-0"
         >
           View more
         </Link>

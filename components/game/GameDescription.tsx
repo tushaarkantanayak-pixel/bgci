@@ -27,14 +27,14 @@ export default function GameDescription({ description }: GameDescriptionProps) {
     <div className="space-y-1.5">
       <p
         ref={textRef}
-        className={`text-xs sm:text-[13px] text-zinc-200 leading-relaxed whitespace-pre-line transition-all duration-200 ${
-          !isExpanded ? "line-clamp-3 overflow-hidden" : ""
+        className={`text-xs sm:text-[13px] text-zinc-300 leading-relaxed whitespace-pre-line transition-all duration-200 ${
+          !isExpanded ? "line-clamp-2 overflow-hidden" : ""
         }`}
         style={
           !isExpanded
             ? {
                 display: "-webkit-box",
-                WebkitLineClamp: 3,
+                WebkitLineClamp: 2,
                 WebkitBoxOrient: "vertical",
                 overflow: "hidden",
               }

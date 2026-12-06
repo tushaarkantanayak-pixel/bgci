@@ -271,13 +271,13 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
             </div>
 
             {/* iOS Inset Grouped Details Card - AMOLED Deep Dark */}
-            <div className="rounded-[20px] bg-[#09090b] border border-white/[0.08] p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="rounded-[20px] bg-[#09090b] border border-white/[0.08] p-3.5 sm:p-5 shadow-xs space-y-3">
               {/* Header Info */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex flex-col gap-1.5 w-full">
-                  <h1 className="text-sm sm:text-base font-bold text-white tracking-tight leading-snug">
+                  <h2 className="text-sm sm:text-base font-bold text-white tracking-tight leading-snug">
                     {game.title}
-                  </h1>
+                  </h2>
                   <div className="w-full h-[2px] bg-red-500 rounded-full" />
                 </div>
 
@@ -303,49 +303,46 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
                 </div>
               </div>
 
-              {/* Device Compatibility Row - Seamless, no nested card */}
-              <div className="flex items-center justify-between py-1 border-t border-white/[0.06] gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Globe className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span className="text-xs font-medium text-zinc-300 shrink-0">Devices:</span>
-                  <span className="text-xs font-semibold text-white truncate">
-                    Mobile, iOS, Tablet &amp; PC
-                  </span>
+              {/* Device Compatibility Row */}
+              <div className="flex items-center justify-between py-1.5 border-t border-white/[0.06] gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="text-xs font-medium text-zinc-400 shrink-0">Devices</span>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 text-xs text-white">
-                  <span className="flex items-center gap-1 text-[11px] text-zinc-200">
+                  <span className="flex items-center gap-1 text-[11px] font-medium text-zinc-200">
                     <Smartphone className="w-3.5 h-3.5 text-sky-400" />
                     <span>Mobile</span>
                   </span>
                   <span className="text-zinc-600">•</span>
-                  <span className="flex items-center gap-1 text-[11px] text-zinc-200">
+                  <span className="flex items-center gap-1 text-[11px] font-medium text-zinc-200">
                     <Monitor className="w-3.5 h-3.5 text-emerald-400" />
                     <span>PC</span>
                   </span>
                 </div>
               </div>
 
-              {/* About This Game Description */}
+              {/* About Description */}
               <div className="space-y-1.5 pt-2 border-t border-white/[0.06]">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-white" />
-                  About This Game
+                  About
                 </h3>
                 <GameDescription description={game.description} />
               </div>
 
-              {/* Controls Section - Clean, seamless layout */}
+              {/* Controls Section */}
               <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
                   <Gamepad2 className="w-3.5 h-3.5 text-white" />
-                  Controls &amp; How to Play
+                  Controls
                 </h3>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs py-0.5">
-                  <div className="flex items-center justify-between sm:justify-start gap-2.5">
-                    <span className="text-zinc-300 flex items-center gap-1.5 text-xs font-medium">
-                      <Monitor className="w-3.5 h-3.5 text-zinc-200 shrink-0" />
-                      Desktop Keyboard:
+                  <div className="flex items-center justify-between sm:justify-start gap-2">
+                    <span className="text-zinc-400 flex items-center gap-1.5 text-xs font-medium">
+                      <Monitor className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+                      Desktop
                     </span>
                     <div className="flex items-center gap-1">
                       <kbd className="px-1.5 py-0.5 bg-white/10 border border-white/20 text-white font-mono text-[9.5px] font-semibold rounded shadow-xs">WASD</kbd>
@@ -354,12 +351,12 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-start gap-2.5">
-                    <span className="text-zinc-300 flex items-center gap-1.5 text-xs font-medium">
+                  <div className="flex items-center justify-between sm:justify-start gap-2">
+                    <span className="text-zinc-400 flex items-center gap-1.5 text-xs font-medium">
                       <Smartphone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                      Mobile &amp; Tablet:
+                      Mobile
                     </span>
-                    <span className="text-white text-xs font-semibold">Touch Screen</span>
+                    <span className="text-white text-xs font-semibold">Touch</span>
                   </div>
                 </div>
               </div>
