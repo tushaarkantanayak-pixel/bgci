@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Search, Gamepad2, User as UserIcon, LogOut, X, UploadCloud, Dices, Loader2, ChevronRight, Coins, Flame, HeartHandshake, ShoppingBag, Trophy, ArrowLeft, Share2, Check, Settings, Sparkles, Handshake, Rocket, Menu } from "lucide-react";
+import { Search, Gamepad2, User as UserIcon, LogOut, X, UploadCloud, Dices, Loader2, ChevronRight, Coins, Flame, HeartHandshake, ShoppingBag, Trophy, ArrowLeft, ArrowUp, Share2, Check, Settings, Sparkles, Handshake, Rocket, Menu } from "lucide-react";
 import { signIn, signOut, useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import clsx from "clsx";
 import dynamic from "next/dynamic";
 import SearchBar from "./SearchBar";
-import NotificationBell from "../notifications/NotificationBell";
 import { XP_CONFIG } from "@/lib/xp-config";
 import { useUIStore } from "@/lib/stores/uiStore";
 import { useGamificationStore } from "@/lib/stores/gamificationStore";
@@ -21,10 +20,49 @@ function MovingOuterRing({ className }: { className?: string }) {
   return (
     <span
       className={clsx(
-        "absolute -inset-[2.5px] rounded-full border border-dashed border-white/40 animate-[spin_10s_linear_infinite] pointer-events-none select-none",
+        "absolute -inset-[2.5px] rounded-full border border-dashed border-amber-400/60 animate-[spin_10s_linear_infinite] pointer-events-none select-none",
         className
       )}
     />
+  );
+}
+
+function ColouredDiceIcon({ className = "w-4 h-4" }: { className?: string }) {
+  const uid = useId();
+  const backGradId = `diceBackGrad-${uid}`;
+  const frontGradId = `diceFrontGrad-${uid}`;
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={clsx(
+        "transition-transform duration-200 group-hover:rotate-12 drop-shadow-[0_0_6px_rgba(255,122,0,0.4)]",
+        className
+      )}
+    >
+      <defs>
+        <linearGradient id={backGradId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#818CF8" />
+        </linearGradient>
+        <linearGradient id={frontGradId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FF7A00" />
+          <stop offset="55%" stopColor="#FFB800" />
+          <stop offset="100%" stopColor="#FF3D71" />
+        </linearGradient>
+      </defs>
+      {/* Back tilted die */}
+      <g transform="rotate(18 16 8)">
+        <rect x="11" y="3" width="10" height="10" rx="2.5" fill={`url(#${backGradId})`} />
+        <circle cx="14.2" cy="6.2" r="1" fill="#FFFFFF" />
+        <circle cx="17.8" cy="9.8" r="1" fill="#FFFFFF" />
+      </g>
+      {/* Front die */}
+      <rect x="3" y="10" width="11" height="11" rx="2.5" fill={`url(#${frontGradId})`} stroke="#000000" strokeOpacity="0.25" strokeWidth="0.6" />
+      <circle cx="6.3" cy="13.3" r="1.05" fill="#FFFFFF" />
+      <circle cx="10.7" cy="17.7" r="1.05" fill="#FFFFFF" />
+    </svg>
   );
 }
 
@@ -119,6 +157,8 @@ export default function Navbar() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isRolling, setIsRolling] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const isShareModalOpen = useUIStore((state) => state.isShareModalOpen);
   const shareData = useUIStore((state) => state.shareData);
   const openShareModal = useUIStore((state) => state.openShareModal);
@@ -176,6 +216,26 @@ export default function Navbar() {
       checkDailyStreak();
     }
   }, [session, checkDailyStreak]);
+
+  // Collapse mobile sub-bar and move search + random game into top row on scroll
+  useEffect(() => {
+    const handleScroll = () => {
+      const y = window.scrollY;
+      setIsScrolled((prev) => {
+        if (!prev && y > 36) return true;
+        if (prev && y < 12) return false;
+        return prev;
+      });
+      setShowBackToTop((prev) => {
+        if (!prev && y > 260) return true;
+        if (prev && y < 180) return false;
+        return prev;
+      });
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const handleSurpriseMe = async () => {
     if (isRolling) return;
@@ -266,17 +326,51 @@ export default function Navbar() {
     <>
       <nav className="fixed top-0 left-0 right-0 z-50 w-full bg-black/95 backdrop-blur-xl border-b border-white/[0.08] select-none">
         {/* Top Header Row */}
-        <div className="h-14 sm:h-16 flex items-center justify-between px-3 sm:px-4 lg:px-8">
-          <div className="flex items-center gap-2">
+        <div className="h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-0 px-3 sm:px-4 lg:px-8">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Mobile Navigation Drawer Toggle */}
             <button
               type="button"
               onClick={toggleNavSidebar}
-              className="md:hidden w-[34px] h-[34px] flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.1] active:bg-white/[0.15] text-zinc-300 hover:text-white border border-white/[0.08] transition-all cursor-pointer shadow-xs active:scale-90"
+              className="md:hidden p-1 flex items-center justify-center transition-transform duration-200 cursor-pointer active:scale-90"
               aria-label={isNavSidebarOpen ? "Close navigation menu" : "Open navigation menu"}
               title={isNavSidebarOpen ? "Close menu" : "Open menu"}
             >
-              <ChevronRight className={`w-4 h-4 stroke-[2.2] transition-transform duration-200 ${isNavSidebarOpen ? "rotate-180" : ""}`} />
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                className={clsx(
+                  "w-[18px] h-[18px] transition-transform duration-200 drop-shadow-[0_0_6px_rgba(255,122,0,0.45)]",
+                  isNavSidebarOpen && "rotate-180"
+                )}
+              >
+                <defs>
+                  <linearGradient id="navChevronLead" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#FF7A00" />
+                    <stop offset="55%" stopColor="#FFB800" />
+                    <stop offset="100%" stopColor="#FF3D71" />
+                  </linearGradient>
+                  <linearGradient id="navChevronTrail" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#38BDF8" />
+                    <stop offset="100%" stopColor="#818CF8" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M4.5 5.5L9 10L4.5 14.5"
+                  stroke="url(#navChevronTrail)"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.85"
+                />
+                <path
+                  d="M10.5 4.5L16 10L10.5 15.5"
+                  stroke="url(#navChevronLead)"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
 
             <Link href="/" className="flex items-center text-primary shrink-0" title={`${process.env.NEXT_PUBLIC_SITE_NAME || "Bluebuff Games"} Home`}>
@@ -302,21 +396,32 @@ export default function Navbar() {
           <div className="flex-1 max-w-xl mx-4 hidden sm:block">
             <SearchBar />
           </div>
+
+          {/* Mobile Scrolled Search Bar (Top Middle) */}
+          {isScrolled && (
+            <div className="flex-1 min-w-0 sm:hidden animate-in fade-in duration-150">
+              <SearchBar isMobile={true} autoFocus={false} />
+            </div>
+          )}
           
-          {/* Actions: Dice (desktop), Notifications, Profile */}
+          {/* Actions: Dice (desktop & scrolled mobile), Profile / Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Desktop Surprise Me / Dice Button */}
+            {/* Surprise Me / Dice Button */}
             <button
               onClick={handleSurpriseMe}
               disabled={isRolling}
-              className="hidden sm:flex group relative items-center justify-center sm:w-[36px] sm:h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-white backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.3)] transition-all duration-150 disabled:opacity-50 shrink-0 active:scale-90 cursor-pointer"
+              className={clsx(
+                "group relative items-center justify-center w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-white backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.3)] transition-all duration-150 disabled:opacity-50 shrink-0 active:scale-90 cursor-pointer",
+                isScrolled ? "flex animate-in fade-in duration-150" : "hidden sm:flex"
+              )}
               title="Surprise Me!"
+              aria-label="Roll dice for random game"
             >
               <MovingOuterRing />
               {isRolling ? (
-                <Loader2 className="w-4 h-4 text-white animate-spin" />
+                <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />
               ) : (
-                <Dices className="w-4 h-4 text-white transition-transform duration-200 group-hover:rotate-12 stroke-[2.2]" />
+                <ColouredDiceIcon className="w-[18px] h-[18px]" />
               )}
 
               {/* Tooltip */}
@@ -325,27 +430,29 @@ export default function Navbar() {
               </span>
             </button>
 
-            {/* Notification Bell Button */}
-            <NotificationBell />
-
             {/* Profile / Menu Button */}
             <button 
               onClick={() => setIsSidebarOpen(true)} 
-              className="relative w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full overflow-hidden border border-white/[0.15] hover:border-white/[0.35] bg-white/[0.06] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.3)] active:scale-90 transition-all duration-150 flex items-center justify-center shrink-0 touch-manipulation cursor-pointer"
+              className="group relative w-[34px] h-[34px] sm:w-[36px] sm:h-[36px] rounded-full border border-white/[0.1] hover:border-white/[0.25] bg-white/[0.06] hover:bg-white/[0.12] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15),0_2px_8px_rgba(0,0,0,0.3)] active:scale-90 transition-all duration-150 flex items-center justify-center shrink-0 touch-manipulation cursor-pointer"
               aria-label="User Profile & Menu"
               title={session?.user?.name || "Account & Menu"}
             >
-              {session?.user?.image ? (
-                <Image src={session.user.image} alt="User" fill sizes="36px" className="object-cover" />
-              ) : (
-                <UserIcon className="w-4 h-4 text-white stroke-[2.2]" />
-              )}
+              <span className="flex flex-col items-end justify-center gap-[3.5px]">
+                <span className="w-4 h-[2px] rounded-full bg-gradient-to-r from-orange-400 to-amber-300 transition-all duration-200" />
+                <span className="w-3 h-[2px] rounded-full bg-gradient-to-r from-cyan-400 to-sky-400 group-hover:w-4 transition-all duration-200" />
+                <span className="w-2 h-[2px] rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 group-hover:w-3.5 transition-all duration-200" />
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Mobile Sub-Bar: Search & Roll Dice */}
-        <div className="sm:hidden px-3 pb-2 pt-0.5 border-t border-white/[0.06] flex items-center gap-2">
+        {/* Mobile Sub-Bar: Search & Roll Dice (hidden on scroll) */}
+        <div
+          className={clsx(
+            "sm:hidden px-3 pb-2 pt-0.5 border-t border-white/[0.06] items-center gap-2",
+            isScrolled ? "hidden" : "flex"
+          )}
+        >
           <div className="flex-1 min-w-0">
             <SearchBar isMobile={true} autoFocus={false} />
           </div>
@@ -360,13 +467,26 @@ export default function Navbar() {
           >
             <MovingOuterRing />
             {isRolling ? (
-              <Loader2 className="w-4 h-4 text-white animate-spin" />
+              <Loader2 className="w-4 h-4 text-amber-400 animate-spin" />
             ) : (
-              <Dices className="w-4 h-4 text-white transition-transform duration-200 group-hover:rotate-12 stroke-[2.2]" />
+              <ColouredDiceIcon className="w-[18px] h-[18px]" />
             )}
           </button>
         </div>
       </nav>
+
+      {/* Back to Top Pill (shown below navbar after scrolling down) */}
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          className="fixed top-[66px] sm:top-[76px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/85 hover:bg-black backdrop-blur-xl border border-white/[0.12] hover:border-white/[0.25] text-xs font-medium text-zinc-200 hover:text-white shadow-[0_4px_20px_rgba(0,0,0,0.5)] active:scale-95 transition-all duration-150 cursor-pointer animate-in fade-in slide-in-from-top-2"
+          aria-label="Back to top"
+        >
+          <ArrowUp className="w-3.5 h-3.5 stroke-[2.2]" />
+          <span>Back to top</span>
+        </button>
+      )}
 
       {/* Sidebar Slider */}
       {isSidebarOpen && (
