@@ -2,9 +2,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal, preconnect, prefetchDNS } from 'react-dom';
 import { 
-  Maximize, Minimize, Loader2, ThumbsUp, ThumbsDown, Heart, 
+  Minimize, Loader2, ThumbsUp, ThumbsDown, Heart, 
   MessageSquareWarning, X, Play, RotateCcw, Gamepad2, Star, Sparkles, Share2,
-  Download, Check, Volume2, VolumeX, Tv
+  Download, Check, Tv
 } from 'lucide-react';
 import clsx from 'clsx';
 import axios from 'axios';
@@ -45,7 +45,6 @@ export default function GamePlayer({ game }: GamePlayerProps) {
   const toggleForceLandscape = usePlayerPreferencesStore((state) => state.toggleForceLandscape);
   const setForceLandscape = usePlayerPreferencesStore((state) => state.setForceLandscape);
   const isMuted = usePlayerPreferencesStore((state) => state.isMuted);
-  const toggleMuted = usePlayerPreferencesStore((state) => state.toggleMuted);
 
   try {
     const origin = new URL(game.playUrl).origin;
@@ -823,6 +822,74 @@ export default function GamePlayer({ game }: GamePlayerProps) {
                     <span>Save to Device</span>
                   </button>
                 </div>
+
+                {/* Combined Action Row (Like/Dislike, Favorite, Share, Feedback) */}
+                <div className="mt-4 pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3 w-full">
+                  {/* iOS Like/Dislike Segmented Pill */}
+                  <div className="flex items-center bg-white/[0.05] rounded-full border border-white/[0.08] overflow-hidden shrink-0 p-0.5">
+                    <button 
+                      onClick={() => handleInteract('like')} 
+                      className={clsx(
+                        "flex items-center gap-1 px-2.5 py-1 rounded-full transition-all text-xs font-medium cursor-pointer active:scale-95", 
+                        isLiked ? "text-white bg-white/20" : "text-zinc-300 hover:text-white"
+                      )}
+                      title="Like"
+                    >
+                      <ThumbsUp className={clsx("w-3.5 h-3.5", isLiked ? "fill-current" : "")} />
+                      {likeCount > 0 && <span className="text-[11px] font-semibold">{likeCount > 999 ? (likeCount/1000).toFixed(1)+'k' : likeCount}</span>}
+                    </button>
+                    <div className="w-px h-3 bg-white/10 my-auto" />
+                    <button 
+                      onClick={() => handleInteract('dislike')} 
+                      className={clsx(
+                        "flex items-center gap-1 px-2 py-1 rounded-full transition-all text-xs cursor-pointer active:scale-95", 
+                        isDisliked ? "text-red-400 bg-red-500/15" : "text-zinc-300 hover:text-white"
+                      )}
+                      title="Dislike"
+                    >
+                      <ThumbsDown className={clsx("w-3.5 h-3.5", isDisliked ? "fill-current" : "")} />
+                    </button>
+                  </div>
+
+                  {/* Right Group: Favorite, Share, Feedback */}
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button 
+                      onClick={() => handleInteract('favorite')} 
+                      className={clsx(
+                        "w-8 h-8 flex items-center justify-center rounded-full border transition-all shrink-0 cursor-pointer active:scale-95 shadow-sm", 
+                        isFavorited 
+                          ? "bg-pink-500/15 text-pink-400 border-pink-500/30" 
+                          : "bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white border-white/[0.08]"
+                      )} 
+                      title="Add to Favorites"
+                    >
+                      <Heart className={clsx("w-3.5 h-3.5", isFavorited ? "fill-current text-pink-500" : "")} />
+                    </button>
+
+                    <button 
+                      onClick={() => {
+                        openShareModal({
+                          slug: game.slug,
+                          title: game.title,
+                          thumbnailUrl: game.thumbnailUrl,
+                          category: game.category?.[0] || 'Online Game',
+                        });
+                      }} 
+                      className="w-8 h-8 flex items-center justify-center bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 rounded-full border border-white/[0.08] text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer shadow-sm" 
+                      title="Share Game"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button 
+                      onClick={() => setShowFeedbackModal(true)} 
+                      className="w-8 h-8 flex items-center justify-center bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 rounded-full border border-white/[0.08] text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer shadow-sm" 
+                      title="Report or Give Feedback"
+                    >
+                      <MessageSquareWarning className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -910,7 +977,8 @@ export default function GamePlayer({ game }: GamePlayerProps) {
           )}
         </div>
 
-        {/* ── iOS ACTION BAR (always visible below player) ─── */}
+        {/* ── iOS ACTION BAR (shown below player while playing) ─── */}
+        {isPlaying && (
         <div className="flex flex-row items-center justify-between bg-[#141416]/90 backdrop-blur-xl rounded-2xl p-2 px-3 border border-white/[0.08] gap-3 shadow-md">
           {/* Left Group: Game Icon & Like/Dislike Rating */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
@@ -998,21 +1066,6 @@ export default function GamePlayer({ game }: GamePlayerProps) {
               <MessageSquareWarning className="w-3.5 h-3.5" />
             </button>
 
-            {/* Audio Mute/Unmute */}
-            <button
-              onClick={toggleMuted}
-              className={clsx(
-                "w-8 h-8 flex items-center justify-center rounded-full border transition-all shrink-0 cursor-pointer active:scale-95 shadow-sm",
-                isMuted
-                  ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                  : "bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white border-white/[0.08]"
-              )}
-              title={isMuted ? "Unmute Audio" : "Mute Audio"}
-              aria-label={isMuted ? "Unmute Audio" : "Mute Audio"}
-            >
-              {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-            </button>
-
             {/* Theater Mode Button (Desktop) */}
             <button 
               onClick={toggleTheaterMode} 
@@ -1027,17 +1080,9 @@ export default function GamePlayer({ game }: GamePlayerProps) {
             >
               <Tv className="w-3.5 h-3.5" />
             </button>
-
-            {/* Fullscreen Button */}
-            <button 
-              onClick={toggleFullscreen} 
-              className="w-8 h-8 flex items-center justify-center bg-white/[0.05] hover:bg-white/[0.1] active:scale-95 rounded-full border border-white/[0.08] text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer shadow-sm" 
-              title="Fullscreen"
-            >
-              {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
-            </button>
           </div>
         </div>
+        )}
 
         {/* Game Feedback Bottom Sheet Modal */}
         <FeedbackModal
