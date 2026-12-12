@@ -31,7 +31,9 @@ import { getExistingSubscription, subscribeUserToPush } from "@/lib/push-client"
 
 interface AutomationLogItem {
   _id: string;
-  triggerType: "streak_at_risk" | "winback_7d";
+  triggerType: "streak_at_risk" | "winback_7d" | "broadcast";
+  title?: string;
+  channels?: ("push" | "email")[];
   source: "cron" | "manual";
   triggeredAt: string;
   targetedUsers: number;
@@ -48,18 +50,12 @@ interface AutomationLogItem {
 
 interface PushStats {
   total: number;
+  registeredEmailCount?: number;
   devices: {
     mobile: number;
     desktop: number;
     tablet: number;
   };
-  recent: Array<{
-    _id: string;
-    endpoint: string;
-    deviceType: string;
-    userAgent: string;
-    createdAt: string;
-  }>;
   automations?: {
     totalRuns: number;
     totalTargeted: number;
@@ -120,6 +116,7 @@ export default function AdminPushNotificationsPage() {
   // Active view tab: "compose" | "subscribers" | "automations"
   const [activeTab, setActiveTab] = useState<"compose" | "subscribers" | "automations">("compose");
   const [runningTrigger, setRunningTrigger] = useState<string | null>(null);
+  const [automationChannel, setAutomationChannel] = useState<"push" | "email" | "both">("push");
   const [automationNotice, setAutomationNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Form State
@@ -167,7 +164,10 @@ export default function AdminPushNotificationsPage() {
       const res = await fetch("/api/cron/retention-notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(type ? { type } : {}),
+        body: JSON.stringify({
+          ...(type ? { type } : {}),
+          channel: automationChannel,
+        }),
       });
       const data = await res.json();
       if (!res.ok || data.error) {
@@ -708,69 +708,50 @@ export default function AdminPushNotificationsPage() {
           </div>
         </div>
       ) : activeTab === "subscribers" ? (
-        /* Active Subscribers Directory Tab */
-        <div className="p-4 sm:p-5 rounded-[20px] bg-white/[0.02] border border-white/[0.06] space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-white" />
-              Subscribed Devices
-            </h3>
-            <span className="text-[10.5px] text-zinc-500 font-mono">
-              {stats?.recent?.length || 0} active endpoints
-            </span>
+        /* Audience Totals Tab (Push Subscribers + Registered User Emails) */
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="p-5 rounded-[20px] bg-white/[0.02] border border-white/[0.06] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                <BellRing className="w-3.5 h-3.5 text-white" />
+                Push Subscribers
+              </h3>
+              <span className="text-[10.5px] text-zinc-500 font-mono">Web Push</span>
+            </div>
+            <div className="text-3xl font-black text-white font-mono">
+              {stats?.total || 0}
+            </div>
+            <div className="flex items-center gap-4 pt-2 border-t border-white/[0.06] text-[11px] text-zinc-400 font-mono">
+              <span className="flex items-center gap-1">
+                <Smartphone className="w-3 h-3 text-sky-400" />
+                {stats?.devices?.mobile || 0} Mobile
+              </span>
+              <span className="flex items-center gap-1">
+                <Monitor className="w-3 h-3 text-purple-400" />
+                {stats?.devices?.desktop || 0} Desktop
+              </span>
+              <span className="flex items-center gap-1">
+                <Tablet className="w-3 h-3 text-emerald-400" />
+                {stats?.devices?.tablet || 0} Tablet
+              </span>
+            </div>
           </div>
 
-          {stats?.recent && stats.recent.length > 0 ? (
-            <div className="divide-y divide-white/[0.04]">
-              {stats.recent.map((sub) => {
-                const isMobile = sub.deviceType === "mobile";
-                const isTablet = sub.deviceType === "tablet";
-                return (
-                  <div key={sub._id} className="py-2.5 px-1.5 flex items-center justify-between gap-3 hover:bg-white/[0.02] rounded-[12px] transition-colors">
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-[10px] bg-white/[0.04] border border-white/[0.08] flex items-center justify-center shrink-0">
-                        {isMobile ? (
-                          <Smartphone className="w-3.5 h-3.5 text-sky-400" />
-                        ) : isTablet ? (
-                          <Tablet className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Monitor className="w-3.5 h-3.5 text-purple-400" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-zinc-200 capitalize">
-                            {sub.deviceType || "Desktop"} Device
-                          </span>
-                          <span className="text-[9.5px] text-zinc-500 font-mono truncate">
-                            {sub.endpoint ? sub.endpoint.split("/")[2] : "Gateway"}
-                          </span>
-                        </div>
-                        <p className="text-[10.5px] text-zinc-400 truncate max-w-sm mt-0.5 font-mono">
-                          {sub.userAgent || "Web Browser"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span className="text-[10.5px] text-zinc-400 font-mono block">
-                        {new Date(sub.createdAt).toLocaleDateString()}
-                      </span>
-                      <span className="text-[9.5px] text-zinc-600 font-mono">
-                        {new Date(sub.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+          <div className="p-5 rounded-[20px] bg-white/[0.02] border border-white/[0.06] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-white" />
+                Registered Email Users
+              </h3>
+              <span className="text-[10.5px] text-zinc-500 font-mono">Logged-in</span>
             </div>
-          ) : (
-            <div className="py-12 text-center text-zinc-500 text-xs">
-              <Users className="w-8 h-8 text-zinc-600 mx-auto mb-2 opacity-50" />
-              <p>No push subscriptions registered yet.</p>
-              <p className="text-[11px] text-zinc-600 mt-1">Users will appear here when they allow notifications in their browsers.</p>
+            <div className="text-3xl font-black text-white font-mono">
+              {stats?.registeredEmailCount || 0}
             </div>
-          )}
+            <p className="text-[11px] text-zinc-500 pt-2 border-t border-white/[0.06]">
+              Total registered user accounts with an email address available for Email triggers.
+            </p>
+          </div>
         </div>
       ) : (
         /* Automated Retention Triggers & Tracking Tab */
@@ -826,18 +807,45 @@ export default function AdminPushNotificationsPage() {
             </div>
           </div>
 
-          {/* Manual Trigger Controls & Cron Info */}
-          <div className="p-4 rounded-[18px] bg-white/[0.02] border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
-                Retention Triggers
-              </h3>
-              <p className="text-[11px] text-zinc-400">
-                Cron endpoint: <code className="text-zinc-300 font-mono">/api/cron/retention-notifications</code> (Bearer CRON_SECRET)
-              </p>
+          {/* Manual Trigger Controls & Channel Selector */}
+          <div className="p-4 rounded-[18px] bg-white/[0.02] border border-white/[0.06] flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-amber-400" />
+                  Retention Triggers
+                </h3>
+                <p className="text-[11px] text-zinc-400">
+                  Cron endpoint: <code className="text-zinc-300 font-mono">/api/cron/retention-notifications</code> (defaults to Push Only)
+                </p>
+              </div>
+
+              {/* Channel Selector */}
+              <div className="flex items-center p-0.5 bg-black/40 border border-white/[0.08] rounded-full text-[11px] self-start sm:self-auto">
+                {(
+                  [
+                    { id: "push", label: "Push Only" },
+                    { id: "email", label: "Email Only" },
+                    { id: "both", label: "Push + Email" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setAutomationChannel(opt.id)}
+                    className={`px-3 py-1 rounded-full font-medium transition-all cursor-pointer ${
+                      automationChannel === opt.id
+                        ? "bg-white text-black font-bold shadow-xs"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/[0.05]">
               <button
                 type="button"
                 onClick={() => handleRunAutomation("streak_at_risk")}
@@ -925,11 +933,22 @@ export default function AdminPushNotificationsPage() {
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                                 log.triggerType === "streak_at_risk"
                                   ? "bg-orange-500/15 text-orange-300 border border-orange-500/25"
-                                  : "bg-sky-500/15 text-sky-300 border border-sky-500/25"
+                                  : log.triggerType === "broadcast"
+                                    ? "bg-purple-500/15 text-purple-300 border border-purple-500/25"
+                                    : "bg-sky-500/15 text-sky-300 border border-sky-500/25"
                               }`}
                             >
-                              {log.triggerType === "streak_at_risk" ? "Streak at Risk" : "7-Day Win-Back"}
+                              {log.triggerType === "streak_at_risk"
+                                ? "Streak at Risk"
+                                : log.triggerType === "broadcast"
+                                  ? "Broadcast"
+                                  : "7-Day Win-Back"}
                             </span>
+                            {log.title && (
+                              <span className="block text-[10px] text-zinc-500 truncate max-w-[160px] mt-0.5">
+                                {log.title}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 font-mono text-[10.5px] text-zinc-400 uppercase">
                             {log.source}

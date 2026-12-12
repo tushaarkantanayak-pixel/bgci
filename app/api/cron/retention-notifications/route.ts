@@ -2,9 +2,18 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { runRetentionTriggers } from "@/lib/retention-notifications";
-import type { AutomationTriggerType } from "@/models/NotificationAutomationLog";
+import type {
+  AutomationChannel,
+  AutomationTriggerType,
+} from "@/models/NotificationAutomationLog";
 
 export const dynamic = "force-dynamic";
+
+function parseChannels(raw?: string | null): AutomationChannel[] {
+  if (raw === "email") return ["email"];
+  if (raw === "both") return ["push", "email"];
+  return ["push"];
+}
 
 async function isAuthorized(req: Request): Promise<{ ok: boolean; source: "cron" | "manual" }> {
   const cronSecret = process.env.CRON_SECRET;
@@ -36,20 +45,19 @@ export async function GET(req: Request) {
       typeParam === "streak_at_risk" || typeParam === "winback_7d"
         ? [typeParam]
         : undefined;
+    const channels = parseChannels(searchParams.get("channel"));
 
     const results = await runRetentionTriggers({
       source: auth.source,
       triggerTypes,
+      channels,
     });
 
     return NextResponse.json({ success: true, results });
   } catch (error: unknown) {
     console.error("Retention cron error:", error);
     const message = error instanceof Error ? error.message : "Failed to run retention triggers";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -66,19 +74,18 @@ export async function POST(req: Request) {
       typeParam === "streak_at_risk" || typeParam === "winback_7d"
         ? [typeParam]
         : undefined;
+    const channels = parseChannels(body?.channel);
 
     const results = await runRetentionTriggers({
       source: auth.source,
       triggerTypes,
+      channels,
     });
 
     return NextResponse.json({ success: true, results });
   } catch (error: unknown) {
     console.error("Retention trigger error:", error);
     const message = error instanceof Error ? error.message : "Failed to run retention triggers";
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

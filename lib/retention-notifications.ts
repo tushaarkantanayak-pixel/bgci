@@ -2,6 +2,7 @@ import dbConnect from "@/lib/mongodb";
 import User from "@/models/User";
 import PushSubscription from "@/models/PushSubscription";
 import NotificationAutomationLog, {
+  AutomationChannel,
   AutomationTriggerType,
 } from "@/models/NotificationAutomationLog";
 import { sendWebPush } from "@/lib/push";
@@ -11,11 +12,13 @@ import { SITE_CONFIG } from "@/lib/config";
 interface TriggerRunOptions {
   source: "cron" | "manual";
   triggerTypes?: AutomationTriggerType[];
+  channels?: AutomationChannel[];
 }
 
 async function executeSingleTrigger(
   triggerType: AutomationTriggerType,
-  source: "cron" | "manual"
+  source: "cron" | "manual",
+  channels: AutomationChannel[]
 ) {
   await dbConnect();
   const now = new Date();
@@ -53,6 +56,7 @@ async function executeSingleTrigger(
 
   const log = await NotificationAutomationLog.create({
     triggerType,
+    channels,
     source,
     triggeredAt: now,
     targetedUsers: matchedUsers.length,
@@ -65,10 +69,15 @@ async function executeSingleTrigger(
   const logId = log._id.toString();
   const userIds = matchedUsers.map((u) => u._id);
 
-  // Fetch all push subscriptions belonging to matched users
-  const subscriptions = await PushSubscription.find({
-    userId: { $in: userIds },
-  }).lean();
+  const usePush = channels.includes("push");
+  const useEmail = channels.includes("email");
+
+  // Fetch all push subscriptions belonging to matched users (only if push enabled)
+  const subscriptions = usePush
+    ? await PushSubscription.find({
+        userId: { $in: userIds },
+      }).lean()
+    : [];
 
   const subsByUserId = new Map<string, typeof subscriptions>();
   for (const sub of subscriptions) {
@@ -101,43 +110,45 @@ async function executeSingleTrigger(
         : "It's been a week! Jump back in for instant-play games, daily streaks, and fresh rewards.";
 
       // Send Web Push to all user devices
-      for (const sub of userSubs) {
-        try {
-          await sendWebPush(
-            {
-              endpoint: sub.endpoint,
-              keys: {
-                p256dh: sub.keys.p256dh,
-                auth: sub.keys.auth,
+      if (usePush) {
+        for (const sub of userSubs) {
+          try {
+            await sendWebPush(
+              {
+                endpoint: sub.endpoint,
+                keys: {
+                  p256dh: sub.keys.p256dh,
+                  auth: sub.keys.auth,
+                },
               },
-            },
-            {
-              title,
-              body,
-              icon: "/logo.png",
-              url: targetPath,
-              data: {
+              {
+                title,
+                body,
+                icon: "/logo.png",
                 url: targetPath,
-                logId,
-                channel: "push",
-              },
+                data: {
+                  url: targetPath,
+                  logId,
+                  channel: "push",
+                },
+              }
+            );
+            pushSent++;
+          } catch (err: unknown) {
+            pushFailed++;
+            const statusCode =
+              typeof err === "object" && err !== null && "statusCode" in err
+                ? (err as { statusCode?: number }).statusCode
+                : undefined;
+            if (statusCode === 410 || statusCode === 404) {
+              deadEndpoints.push(sub.endpoint);
             }
-          );
-          pushSent++;
-        } catch (err: unknown) {
-          pushFailed++;
-          const statusCode =
-            typeof err === "object" && err !== null && "statusCode" in err
-              ? (err as { statusCode?: number }).statusCode
-              : undefined;
-          if (statusCode === 410 || statusCode === 404) {
-            deadEndpoints.push(sub.endpoint);
           }
         }
       }
 
-      // Send Email if user has an email address
-      if (user.email) {
+      // Send Email if enabled and user has an email address
+      if (useEmail && user.email) {
         try {
           await sendRetentionEmail({
             to: user.email,
@@ -192,9 +203,14 @@ export async function runRetentionTriggers(options: TriggerRunOptions) {
       ? options.triggerTypes
       : ["streak_at_risk", "winback_7d"];
 
+  const channels: AutomationChannel[] =
+    options.channels && options.channels.length > 0
+      ? options.channels
+      : ["push"];
+
   const results = [];
   for (const triggerType of types) {
-    const log = await executeSingleTrigger(triggerType, options.source);
+    const log = await executeSingleTrigger(triggerType, options.source, channels);
     results.push(log);
   }
   return results;

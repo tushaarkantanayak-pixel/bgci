@@ -7,7 +7,7 @@ import {
   BarChart3, Gamepad2, DownloadCloud, UploadCloud, 
   BellRing, Activity, MessageSquareWarning, Users, 
   ChevronLeft, ChevronRight, LayoutDashboard,
-  Menu, X, Mail, Gift, Coins, ArrowLeft, Home, ScanSearch
+  Menu, X, Gift, Coins, ArrowLeft, Home, ScanSearch
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -56,7 +56,6 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Community",
     items: [
       { name: "Users", href: "/admin/users", icon: Users, exact: false },
-      { name: "Subscribers", href: "/admin/subscribers", icon: Mail, exact: false },
       { name: "Feedback", href: "/admin/feedback", icon: MessageSquareWarning, exact: false },
     ],
   },

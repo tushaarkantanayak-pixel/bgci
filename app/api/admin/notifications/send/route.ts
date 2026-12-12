@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import PushSubscription from '@/models/PushSubscription';
+import NotificationAutomationLog from '@/models/NotificationAutomationLog';
 import { sendWebPush, PushPayload } from '@/lib/push';
 
 export async function POST(req: Request) {
@@ -62,6 +63,25 @@ export async function POST(req: Request) {
     let failureCount = 0;
     const deadEndpoints: string[] = [];
 
+    const log = await NotificationAutomationLog.create({
+      triggerType: 'broadcast',
+      title,
+      channels: ['push'],
+      source: 'manual',
+      triggeredAt: new Date(),
+      targetedUsers: subscriptions.length,
+      pushEligible: subscriptions.length,
+    });
+
+    const trackedPayload: PushPayload = {
+      ...payload,
+      data: {
+        url: payload.url || '/',
+        logId: log._id.toString(),
+        channel: 'push',
+      },
+    };
+
     await Promise.allSettled(
       subscriptions.map(async (sub) => {
         try {
@@ -73,7 +93,7 @@ export async function POST(req: Request) {
                 auth: sub.keys.auth,
               },
             },
-            payload
+            trackedPayload
           );
           successCount++;
         } catch (error: any) {
@@ -86,10 +106,21 @@ export async function POST(req: Request) {
       })
     );
 
-    // Clean up dead subscriptions
-    if (deadEndpoints.length > 0) {
-      await PushSubscription.deleteMany({ endpoint: { $in: deadEndpoints } });
-    }
+    // Clean up dead subscriptions & record broadcast delivery counts
+    await Promise.all([
+      deadEndpoints.length > 0
+        ? PushSubscription.deleteMany({ endpoint: { $in: deadEndpoints } })
+        : Promise.resolve(),
+      NotificationAutomationLog.updateOne(
+        { _id: log._id },
+        {
+          $set: {
+            pushSent: successCount,
+            pushFailed: failureCount,
+          },
+        }
+      ),
+    ]);
 
     return NextResponse.json({
       success: true,

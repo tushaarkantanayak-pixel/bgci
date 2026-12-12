@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import PushSubscription from '@/models/PushSubscription';
 import NotificationAutomationLog from '@/models/NotificationAutomationLog';
+import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export async function GET() {
       mobileCount,
       desktopCount,
       tabletCount,
-      recentSubscribers,
+      registeredEmailCount,
       automationSummary,
       automationLogs,
     ] = await Promise.all([
@@ -29,7 +30,7 @@ export async function GET() {
       PushSubscription.countDocuments({ deviceType: 'Mobile' }),
       PushSubscription.countDocuments({ deviceType: 'Desktop' }),
       PushSubscription.countDocuments({ deviceType: 'Tablet' }),
-      PushSubscription.find().sort({ createdAt: -1 }).limit(10).lean(),
+      User.countDocuments({ email: { $exists: true, $ne: '' } }),
       NotificationAutomationLog.aggregate([
         {
           $group: {
@@ -59,12 +60,12 @@ export async function GET() {
 
     return NextResponse.json({
       total: totalSubscribers,
+      registeredEmailCount,
       devices: {
         mobile: mobileCount,
         desktop: desktopCount,
         tablet: tabletCount,
       },
-      recent: recentSubscribers,
       automations: {
         ...summary,
         logs: automationLogs,

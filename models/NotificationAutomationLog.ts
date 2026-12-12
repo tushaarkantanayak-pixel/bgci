@@ -1,9 +1,12 @@
 import mongoose, { Schema, Document, Model } from "mongoose";
 
-export type AutomationTriggerType = "streak_at_risk" | "winback_7d";
+export type AutomationTriggerType = "streak_at_risk" | "winback_7d" | "broadcast";
+export type AutomationChannel = "push" | "email";
 
 export interface INotificationAutomationLog extends Document {
   triggerType: AutomationTriggerType;
+  title?: string;
+  channels: AutomationChannel[];
   source: "cron" | "manual";
   triggeredAt: Date;
   targetedUsers: number;
@@ -22,8 +25,14 @@ const NotificationAutomationLogSchema: Schema<INotificationAutomationLog> = new 
   {
     triggerType: {
       type: String,
-      enum: ["streak_at_risk", "winback_7d"],
+      enum: ["streak_at_risk", "winback_7d", "broadcast"],
       required: true,
+    },
+    title: { type: String, trim: true },
+    channels: {
+      type: [String],
+      enum: ["push", "email"],
+      default: ["push"],
     },
     source: {
       type: String,
