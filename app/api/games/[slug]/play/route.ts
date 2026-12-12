@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import dbConnect from "@/lib/mongodb";
 import Game from "@/models/Game";
 import User from "@/models/User";
 import PlayEvent from "@/models/PlayEvent";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { resolveGuestId } from "@/lib/guest";
 
 export async function POST(
   request: Request,
@@ -98,19 +98,8 @@ export async function POST(
       }
       
     } else {
-      // Track anonymous user via guestId cookie
-      const cookieStore = await cookies();
-      let guestId = cookieStore.get('guestId')?.value;
-      if (!guestId) {
-        guestId = crypto.randomUUID();
-        cookieStore.set('guestId', guestId, {
-          maxAge: 60 * 60 * 24 * 365,
-          path: '/',
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-        });
-      }
+      // Track anonymous user via persistent guestId (cookie or x-guest-id header)
+      const guestId = (await resolveGuestId(request, { createIfMissing: true }))!;
       
       const GuestSession = (await import('@/models/GuestSession')).default;
       

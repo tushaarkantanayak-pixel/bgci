@@ -18,6 +18,7 @@ import { useGamificationStore } from '@/lib/stores/gamificationStore';
 import { useRecentGamesStore } from '@/lib/stores/recentGamesStore';
 import { usePlayerPreferencesStore } from '@/lib/stores/playerPreferencesStore';
 import FeedbackModal from '@/components/game/FeedbackModal';
+import { triggerEngagementPrompt } from '@/components/notifications/NotificationPrompt';
 
 interface GamePlayerProps {
   game: {
@@ -218,6 +219,16 @@ export default function GamePlayer({ game }: GamePlayerProps) {
         if (recent.length > 20) recent.pop();
         localStorage.setItem('recentlyPlayed', JSON.stringify(recent));
       } catch (e) {}
+
+      // Mark user as engaged after 30s of playing or when exiting the game
+      const engageTimer = setTimeout(() => {
+        triggerEngagementPrompt('played_game');
+      }, 30000);
+
+      return () => {
+        clearTimeout(engageTimer);
+        triggerEngagementPrompt('exited_game');
+      };
     }
   }, [isPlaying, game.slug, game.title, game.thumbnailUrl, game.category]);
 
@@ -282,6 +293,7 @@ export default function GamePlayer({ game }: GamePlayerProps) {
           .then((res) => {
             if (res.data?.xpAwarded > 0) {
               useGamificationStore.getState().addXp(res.data.xpAwarded);
+              triggerEngagementPrompt('earned_xp');
             }
           })
           .catch(() => {
@@ -554,6 +566,7 @@ export default function GamePlayer({ game }: GamePlayerProps) {
       setDislikeCount(res.data.dislikeCount);
       if (res.data.isLiked || res.data.isFavorited) {
         triggerHaptic('success');
+        triggerEngagementPrompt(action);
       }
     } catch (error: any) {
       triggerHaptic('warning');

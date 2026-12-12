@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import dbConnect from '@/lib/mongodb';
 import PushSubscription from '@/models/PushSubscription';
+import NotificationAutomationLog from '@/models/NotificationAutomationLog';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,13 +16,46 @@ export async function GET() {
 
     await dbConnect();
 
-    const [totalSubscribers, mobileCount, desktopCount, tabletCount, recentSubscribers] = await Promise.all([
+    const [
+      totalSubscribers,
+      mobileCount,
+      desktopCount,
+      tabletCount,
+      recentSubscribers,
+      automationSummary,
+      automationLogs,
+    ] = await Promise.all([
       PushSubscription.countDocuments(),
       PushSubscription.countDocuments({ deviceType: 'Mobile' }),
       PushSubscription.countDocuments({ deviceType: 'Desktop' }),
       PushSubscription.countDocuments({ deviceType: 'Tablet' }),
       PushSubscription.find().sort({ createdAt: -1 }).limit(10).lean(),
+      NotificationAutomationLog.aggregate([
+        {
+          $group: {
+            _id: null,
+            totalRuns: { $sum: 1 },
+            totalTargeted: { $sum: '$targetedUsers' },
+            totalPushSent: { $sum: '$pushSent' },
+            totalEmailSent: { $sum: '$emailSent' },
+            totalClicks: { $sum: '$clicks' },
+            totalPushClicks: { $sum: '$pushClicks' },
+            totalEmailClicks: { $sum: '$emailClicks' },
+          },
+        },
+      ]),
+      NotificationAutomationLog.find().sort({ triggeredAt: -1 }).limit(25).lean(),
     ]);
+
+    const summary = automationSummary[0] || {
+      totalRuns: 0,
+      totalTargeted: 0,
+      totalPushSent: 0,
+      totalEmailSent: 0,
+      totalClicks: 0,
+      totalPushClicks: 0,
+      totalEmailClicks: 0,
+    };
 
     return NextResponse.json({
       total: totalSubscribers,
@@ -31,6 +65,10 @@ export async function GET() {
         tablet: tabletCount,
       },
       recent: recentSubscribers,
+      automations: {
+        ...summary,
+        logs: automationLogs,
+      },
     });
   } catch (error: any) {
     console.error('Admin push stats error:', error);

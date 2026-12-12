@@ -1,9 +1,11 @@
 import { Metadata } from "next";
 import dbConnect from "@/lib/mongodb";
 import User from "@/models/User";
-import { Trophy, Flame, Medal } from "lucide-react";
+import XpTransaction from "@/models/XpTransaction";
+import { Trophy } from "lucide-react";
 import InfoTooltip from "@/components/ui/InfoTooltip";
 import { SITE_CONFIG } from "@/lib/config";
+import LeaderboardTabs, { LeaderboardEntry } from "./LeaderboardTabs";
 
 export const metadata: Metadata = {
   title: `Global Player Leaderboard | ${SITE_CONFIG.name}`,
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 3600; // Cache leaderboard for 1 hour
+export const revalidate = 300; // Cache leaderboard for 5 minutes
 
 function maskName(name: string): string {
   if (!name || !name.trim()) return "Player";
@@ -37,19 +39,82 @@ function maskName(name: string): string {
   );
 }
 
+function getWeekStartUtc(): Date {
+  const now = new Date();
+  const dayOfWeek = now.getUTCDay(); // 0 = Sunday, 1 = Monday, ...
+  const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - diffToMonday)
+  );
+}
+
 export default async function LeaderboardPage() {
-  let users: any[] = [];
+  let allTimeUsers: LeaderboardEntry[] = [];
+  let weeklyUsers: LeaderboardEntry[] = [];
+
   try {
     await dbConnect();
-    // Fetch top 10 users by lifetimeXp with lean field projection
-    users = await User.find({ lifetimeXp: { $gt: 0 } })
-      .select('name lifetimeXp currentStreak')
-      .sort({ lifetimeXp: -1 })
-      .limit(10)
-      .lean();
+    const weekStart = getWeekStartUtc();
+
+    const [allTimeRaw, weeklyRaw] = await Promise.all([
+      User.find({ lifetimeXp: { $gt: 0 } })
+        .select("name lifetimeXp currentStreak")
+        .sort({ lifetimeXp: -1 })
+        .limit(10)
+        .lean(),
+      XpTransaction.aggregate([
+        {
+          $match: {
+            createdAt: { $gte: weekStart },
+            amount: { $gt: 0 },
+            type: { $in: ["gameplay", "daily_login", "streak_bonus", "referral"] },
+          },
+        },
+        {
+          $group: {
+            _id: "$userId",
+            weeklyXp: { $sum: "$amount" },
+          },
+        },
+        { $sort: { weeklyXp: -1 } },
+        { $limit: 10 },
+        {
+          $lookup: {
+            from: User.collection.name,
+            localField: "_id",
+            foreignField: "_id",
+            as: "user",
+          },
+        },
+        { $unwind: "$user" },
+        {
+          $project: {
+            _id: 1,
+            weeklyXp: 1,
+            name: "$user.name",
+            currentStreak: "$user.currentStreak",
+          },
+        },
+      ]),
+    ]);
+
+    allTimeUsers = allTimeRaw.map((user) => ({
+      id: user._id.toString(),
+      displayName: maskName(user.name),
+      currentStreak: user.currentStreak || 0,
+      xp: user.lifetimeXp || 0,
+    }));
+
+    weeklyUsers = weeklyRaw.map((entry) => ({
+      id: entry._id.toString(),
+      displayName: maskName(entry.name),
+      currentStreak: entry.currentStreak || 0,
+      xp: entry.weeklyXp || 0,
+    }));
   } catch (error) {
     console.error("Error fetching leaderboard users:", error);
-    users = [];
+    allTimeUsers = [];
+    weeklyUsers = [];
   }
 
   return (
@@ -59,11 +124,13 @@ export default async function LeaderboardPage() {
           <Trophy className="w-7 h-7 text-white" />
         </div>
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">Global Leaderboard</h1>
+          <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+            Global Leaderboard
+          </h1>
           <InfoTooltip
             size="sm"
             title="Leaderboard Ranking"
-            content="Ranks are calculated based on Lifetime XP earned from daily login streaks, active playtime milestones, and referral bonuses. Updates every 60 seconds."
+            content="This Week resets every Monday (00:00 UTC) so new players can compete fairly. All-Time ranks players by Lifetime XP from streaks, playtime, and referrals."
           />
         </div>
         <p className="text-zinc-500 text-xs mt-1">
@@ -71,72 +138,10 @@ export default async function LeaderboardPage() {
         </p>
       </div>
 
-      <div className="border border-zinc-900 rounded-2xl overflow-hidden bg-black">
-        <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-zinc-900 text-zinc-500 text-xs uppercase tracking-wider">
-              <th className="py-2.5 px-3 w-12 text-center font-semibold">#</th>
-              <th className="py-2.5 px-3 font-semibold">Player</th>
-              <th className="py-2.5 px-3 text-center font-semibold">Streak</th>
-              <th className="py-2.5 px-3 text-right font-semibold">XP</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-900/60">
-            {users.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="py-8 text-center text-zinc-600 text-xs">
-                  No players yet. Be the first to earn XP!
-                </td>
-              </tr>
-            ) : (
-              users.map((user, index) => {
-                const rank = index + 1;
-                const displayName = maskName(user.name);
-
-                return (
-                  <tr 
-                    key={user._id.toString()} 
-                    className="hover:bg-zinc-950 transition-colors"
-                  >
-                    <td className="py-2.5 px-3 text-center">
-                      {rank === 1 ? (
-                        <Medal className="w-4 h-4 mx-auto text-yellow-400" />
-                      ) : rank === 2 ? (
-                        <Medal className="w-4 h-4 mx-auto text-slate-300" />
-                      ) : rank === 3 ? (
-                        <Medal className="w-4 h-4 mx-auto text-amber-600" />
-                      ) : (
-                        <span className="text-zinc-500 font-mono text-xs">#{rank}</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className="font-medium text-zinc-200 tracking-wide font-mono text-xs sm:text-sm">
-                        {displayName}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-center">
-                      {user.currentStreak > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-zinc-300 font-medium text-xs">
-                          <Flame className="w-3.5 h-3.5 text-zinc-400" />
-                          {user.currentStreak}
-                        </span>
-                      ) : (
-                        <span className="text-zinc-700 text-xs">-</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono">
-                      <span className="text-white font-semibold text-xs sm:text-sm">
-                        {(user.lifetimeXp || 0).toLocaleString()}
-                      </span>
-                      <span className="text-zinc-600 text-[10px] ml-1">XP</span>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+      <LeaderboardTabs
+        weeklyUsers={weeklyUsers}
+        allTimeUsers={allTimeUsers}
+      />
     </div>
   );
 }

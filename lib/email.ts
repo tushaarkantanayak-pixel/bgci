@@ -89,13 +89,18 @@ export async function sendOtpEmail({ to, otp }: { to: string; otp: string }) {
 
   const text = `Your ${siteName} verification code is: ${otp}\n\nThis code is valid for 10 minutes. If you did not request this, please ignore.`;
 
-  const mailOptions = {
+  return sendMailWithFallback({
     from: `"${siteName}" <${fromAddress}>`,
     to,
     subject,
     text,
     html,
-  };
+  });
+}
+
+async function sendMailWithFallback(mailOptions: nodemailer.SendMailOptions) {
+  const siteName = process.env.NEXT_PUBLIC_SITE_NAME || "Bluebuff Games";
+  const fromAddress = process.env.GMAIL_USER || "crew.bluebuff@gmail.com";
 
   // Try primary transporter first
   if (primaryTransporter) {
@@ -118,9 +123,75 @@ export async function sendOtpEmail({ to, otp }: { to: string; otp: string }) {
       return { success: true, messageId: info.messageId };
     } catch (fallbackError) {
       console.error("Fallback Gmail transporter also failed:", fallbackError);
-      throw new Error("Failed to send verification email. Please try again.");
+      throw new Error("Failed to send email. Please try again.");
     }
   }
 
   throw new Error("Email service is not configured.");
+}
+
+export async function sendRetentionEmail({
+  to,
+  subject,
+  heading,
+  body,
+  ctaText,
+  ctaUrl,
+}: {
+  to: string;
+  subject: string;
+  heading: string;
+  body: string;
+  ctaText: string;
+  ctaUrl: string;
+}) {
+  const siteName = process.env.NEXT_PUBLIC_SITE_NAME || "Bluebuff Games";
+  const fromAddress = process.env.GMAIL_USER || "crew.bluebuff@gmail.com";
+
+  const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0c0c0e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #e4e4e7;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #0c0c0e; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 460px; background-color: #141416; border: 1px solid #27272a; border-radius: 20px; overflow: hidden;" cellspacing="0" cellpadding="0">
+          <tr>
+            <td style="padding: 32px; text-align: center;">
+              <p style="margin: 0 0 8px; font-size: 12px; color: #a1a1aa; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">
+                ${siteName}
+              </p>
+              <h1 style="margin: 0 0 14px; font-size: 20px; font-weight: 800; color: #ffffff;">
+                ${heading}
+              </h1>
+              <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.5; color: #d4d4d8;">
+                ${body}
+              </p>
+              <a href="${ctaUrl}" style="display: inline-block; padding: 12px 24px; background-color: #ffffff; color: #000000; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 9999px;">
+                ${ctaText}
+              </a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+  `.trim();
+
+  const text = `${heading}\n\n${body}\n\n${ctaText}: ${ctaUrl}`;
+
+  return sendMailWithFallback({
+    from: `"${siteName}" <${fromAddress}>`,
+    to,
+    subject,
+    text,
+    html,
+  });
 }

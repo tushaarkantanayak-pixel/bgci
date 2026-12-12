@@ -107,7 +107,9 @@ self.addEventListener('push', (event) => {
     badge: data.badge || '/icons/icon-192x192.png',
     image: data.image || undefined,
     data: {
-      url: data.url || '/',
+      url: (data.data && data.data.url) || data.url || '/',
+      logId: (data.data && data.data.logId) || null,
+      channel: (data.data && data.data.channel) || 'push',
       timestamp: Date.now(),
     },
     vibrate: [150, 50, 150],
@@ -124,21 +126,34 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const notifData = event.notification.data || {};
+  const targetUrl = notifData.url || '/';
 
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      for (const client of windowClients) {
-        if ('focus' in client) {
-          if (client.url.includes(self.location.origin)) {
-            client.navigate(targetUrl);
-            return client.focus();
-          }
+  const trackPromise = notifData.logId
+    ? fetch('/api/notifications/track-click', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          logId: notifData.logId,
+          channel: notifData.channel || 'push',
+        }),
+        keepalive: true,
+      }).catch(() => {})
+    : Promise.resolve();
+
+  const navPromise = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    for (const client of windowClients) {
+      if ('focus' in client) {
+        if (client.url.includes(self.location.origin)) {
+          client.navigate(targetUrl);
+          return client.focus();
         }
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-    })
-  );
+    }
+    if (self.clients.openWindow) {
+      return self.clients.openWindow(targetUrl);
+    }
+  });
+
+  event.waitUntil(Promise.all([trackPromise, navPromise]));
 });

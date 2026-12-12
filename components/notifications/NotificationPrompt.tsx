@@ -7,6 +7,19 @@ import { X, Loader2 } from "lucide-react";
 import { isPushSupported, getExistingSubscription, subscribeUserToPush } from "@/lib/push-client";
 import { SITE_CONFIG } from "@/lib/config";
 
+const ENGAGEMENT_EVENT = "bluebuff:engaged";
+const ENGAGEMENT_SESSION_KEY = "bluebuff_engaged";
+
+export function triggerEngagementPrompt(reason?: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(ENGAGEMENT_SESSION_KEY, "1");
+  } catch {
+    // Ignore storage errors
+  }
+  window.dispatchEvent(new CustomEvent(ENGAGEMENT_EVENT, { detail: { reason } }));
+}
+
 export default function NotificationPrompt() {
   const pathname = usePathname();
   const [isVisible, setIsVisible] = useState(false);
@@ -15,7 +28,6 @@ export default function NotificationPrompt() {
   useEffect(() => {
     if (!SITE_CONFIG.showNotificationPrompt) return;
     if (pathname === "/login" || pathname?.startsWith("/login")) {
-      setIsVisible(false);
       return;
     }
 
@@ -28,17 +40,37 @@ export default function NotificationPrompt() {
       if (daysSinceDismissed < 7) return; // Don't ask again for 7 days
     }
 
-    // Check if already subscribed
-    getExistingSubscription().then((sub) => {
-      if (!sub && Notification.permission !== "denied") {
-        // Show after 8 seconds of engagement
-        const timer = setTimeout(() => {
-          setIsVisible(true);
-        }, 8000);
-        return () => clearTimeout(timer);
+    let cancelled = false;
+    let showTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleShow = () => {
+      if (cancelled || showTimer) return;
+      getExistingSubscription().then((sub) => {
+        if (cancelled || sub || Notification.permission === "denied") return;
+        showTimer = setTimeout(() => {
+          if (!cancelled) setIsVisible(true);
+        }, 1200);
+      });
+    };
+
+    // If user already engaged earlier in this session (e.g. played/exited a game), show on next view
+    try {
+      if (window.sessionStorage.getItem(ENGAGEMENT_SESSION_KEY) === "1") {
+        scheduleShow();
       }
-    });
-  }, []);
+    } catch {
+      // Ignore storage errors
+    }
+
+    const handleEngaged = () => scheduleShow();
+    window.addEventListener(ENGAGEMENT_EVENT, handleEngaged);
+
+    return () => {
+      cancelled = true;
+      if (showTimer) clearTimeout(showTimer);
+      window.removeEventListener(ENGAGEMENT_EVENT, handleEngaged);
+    };
+  }, [pathname]);
 
   const handleSubscribe = async () => {
     setLoading(true);

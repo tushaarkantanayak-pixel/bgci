@@ -21,9 +21,30 @@ import {
   X,
   RotateCcw,
   Clock,
-  Radio
+  Radio,
+  Zap,
+  MousePointerClick,
+  Mail,
+  Play
 } from "lucide-react";
 import { getExistingSubscription, subscribeUserToPush } from "@/lib/push-client";
+
+interface AutomationLogItem {
+  _id: string;
+  triggerType: "streak_at_risk" | "winback_7d";
+  source: "cron" | "manual";
+  triggeredAt: string;
+  targetedUsers: number;
+  pushEligible: number;
+  pushSent: number;
+  pushFailed: number;
+  emailSent: number;
+  emailFailed: number;
+  clicks: number;
+  pushClicks: number;
+  emailClicks: number;
+  lastClickedAt?: string;
+}
 
 interface PushStats {
   total: number;
@@ -39,6 +60,16 @@ interface PushStats {
     userAgent: string;
     createdAt: string;
   }>;
+  automations?: {
+    totalRuns: number;
+    totalTargeted: number;
+    totalPushSent: number;
+    totalEmailSent: number;
+    totalClicks: number;
+    totalPushClicks: number;
+    totalEmailClicks: number;
+    logs: AutomationLogItem[];
+  };
 }
 
 const QUICK_ROUTES = [
@@ -86,8 +117,10 @@ export default function AdminPushNotificationsPage() {
   const [stats, setStats] = useState<PushStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
 
-  // Active view tab: "compose" | "subscribers"
-  const [activeTab, setActiveTab] = useState<"compose" | "subscribers">("compose");
+  // Active view tab: "compose" | "subscribers" | "automations"
+  const [activeTab, setActiveTab] = useState<"compose" | "subscribers" | "automations">("compose");
+  const [runningTrigger, setRunningTrigger] = useState<string | null>(null);
+  const [automationNotice, setAutomationNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Form State
   const [title, setTitle] = useState("🔥 Daily Bonus Ready!");
@@ -123,6 +156,37 @@ export default function AdminPushNotificationsPage() {
       console.error("Failed to fetch stats", err);
     } finally {
       setLoadingStats(false);
+    }
+  }
+
+  async function handleRunAutomation(type?: "streak_at_risk" | "winback_7d") {
+    const key = type || "all";
+    setRunningTrigger(key);
+    setAutomationNotice(null);
+    try {
+      const res = await fetch("/api/cron/retention-notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(type ? { type } : {}),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setAutomationNotice({ type: "error", text: data.error || "Failed to run trigger." });
+      } else {
+        const totalTargeted = (data.results || []).reduce(
+          (acc: number, r: AutomationLogItem) => acc + (r?.targetedUsers || 0),
+          0
+        );
+        setAutomationNotice({
+          type: "success",
+          text: `Automation completed. Targeted ${totalTargeted} user(s).`,
+        });
+        await fetchStats();
+      }
+    } catch (err: any) {
+      setAutomationNotice({ type: "error", text: err?.message || "Failed to run trigger." });
+    } finally {
+      setRunningTrigger(null);
     }
   }
 
@@ -271,6 +335,20 @@ export default function AdminPushNotificationsPage() {
               <span>Subscribers</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/[0.08] text-zinc-300 font-mono">
                 {stats?.total || 0}
+              </span>
+            </button>
+            <button
+              onClick={() => setActiveTab("automations")}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-medium transition-all cursor-pointer ${
+                activeTab === "automations"
+                  ? "bg-white/[0.12] text-white shadow-xs font-semibold"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Zap className="w-3 h-3" />
+              <span>Automations</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white/[0.08] text-zinc-300 font-mono">
+                {stats?.automations?.totalRuns || 0}
               </span>
             </button>
           </div>
@@ -629,7 +707,7 @@ export default function AdminPushNotificationsPage() {
             </div>
           </div>
         </div>
-      ) : (
+      ) : activeTab === "subscribers" ? (
         /* Active Subscribers Directory Tab */
         <div className="p-4 sm:p-5 rounded-[20px] bg-white/[0.02] border border-white/[0.06] space-y-3">
           <div className="flex items-center justify-between">
@@ -693,6 +771,198 @@ export default function AdminPushNotificationsPage() {
               <p className="text-[11px] text-zinc-600 mt-1">Users will appear here when they allow notifications in their browsers.</p>
             </div>
           )}
+        </div>
+      ) : (
+        /* Automated Retention Triggers & Tracking Tab */
+        <div className="space-y-4">
+          {/* Summary Stats Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-[16px] bg-white/[0.02] border border-white/[0.06]">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                Total Runs
+              </span>
+              <span className="text-xl font-black text-white font-mono mt-1 block">
+                {stats?.automations?.totalRuns || 0}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-[16px] bg-white/[0.02] border border-white/[0.06]">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                Users Targeted
+              </span>
+              <span className="text-xl font-black text-white font-mono mt-1 block">
+                {stats?.automations?.totalTargeted || 0}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-[16px] bg-white/[0.02] border border-white/[0.06]">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                Delivered (Push / Email)
+              </span>
+              <span className="text-xl font-black text-white font-mono mt-1 block">
+                {(stats?.automations?.totalPushSent || 0) + (stats?.automations?.totalEmailSent || 0)}
+              </span>
+              <span className="text-[10px] text-zinc-500 font-mono">
+                {stats?.automations?.totalPushSent || 0} push • {stats?.automations?.totalEmailSent || 0} email
+              </span>
+            </div>
+            <div className="p-3.5 rounded-[16px] bg-white/[0.02] border border-white/[0.06]">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">
+                Total Clicks
+              </span>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-xl font-black text-emerald-400 font-mono">
+                  {stats?.automations?.totalClicks || 0}
+                </span>
+                <span className="text-[10.5px] text-zinc-400 font-mono">
+                  {(() => {
+                    const sent = (stats?.automations?.totalPushSent || 0) + (stats?.automations?.totalEmailSent || 0);
+                    const clicks = stats?.automations?.totalClicks || 0;
+                    return sent > 0 ? `${Math.round((clicks / sent) * 100)}% CTR` : "0% CTR";
+                  })()}
+                </span>
+              </div>
+              <span className="text-[10px] text-zinc-500 font-mono">
+                {stats?.automations?.totalPushClicks || 0} push • {stats?.automations?.totalEmailClicks || 0} email
+              </span>
+            </div>
+          </div>
+
+          {/* Manual Trigger Controls & Cron Info */}
+          <div className="p-4 rounded-[18px] bg-white/[0.02] border border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-400" />
+                Retention Triggers
+              </h3>
+              <p className="text-[11px] text-zinc-400">
+                Cron endpoint: <code className="text-zinc-300 font-mono">/api/cron/retention-notifications</code> (Bearer CRON_SECRET)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleRunAutomation("streak_at_risk")}
+                disabled={runningTrigger !== null}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {runningTrigger === "streak_at_risk" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Flame className="w-3 h-3 text-orange-400" />}
+                <span>Run Streak at Risk</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRunAutomation("winback_7d")}
+                disabled={runningTrigger !== null}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-zinc-200 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {runningTrigger === "winback_7d" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3 text-sky-400" />}
+                <span>Run 7d Win-Back</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRunAutomation()}
+                disabled={runningTrigger !== null}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-white hover:bg-zinc-200 text-black transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {runningTrigger === "all" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
+                <span>Run Both</span>
+              </button>
+            </div>
+          </div>
+
+          {automationNotice && (
+            <div
+              className={`p-3 rounded-[14px] flex items-center gap-2 text-xs border ${
+                automationNotice.type === "success"
+                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                  : "bg-red-500/10 border-red-500/25 text-red-300"
+              }`}
+            >
+              {automationNotice.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+              )}
+              <span>{automationNotice.text}</span>
+            </div>
+          )}
+
+          {/* Trigger History Table */}
+          <div className="p-4 sm:p-5 rounded-[20px] bg-white/[0.02] border border-white/[0.06] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
+                <MousePointerClick className="w-3.5 h-3.5 text-white" />
+                Trigger Execution History
+              </h3>
+              <span className="text-[10.5px] text-zinc-500 font-mono">
+                Last {stats?.automations?.logs?.length || 0} runs
+              </span>
+            </div>
+
+            {stats?.automations?.logs && stats.automations.logs.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-white/[0.06] text-zinc-500 text-[10px] uppercase tracking-wider">
+                      <th className="py-2 pr-3 font-semibold">Triggered At</th>
+                      <th className="py-2 px-3 font-semibold">Trigger</th>
+                      <th className="py-2 px-3 font-semibold">Source</th>
+                      <th className="py-2 px-3 text-right font-semibold">Targeted</th>
+                      <th className="py-2 px-3 text-right font-semibold">Push Sent</th>
+                      <th className="py-2 px-3 text-right font-semibold">Email Sent</th>
+                      <th className="py-2 pl-3 text-right font-semibold">Clicks</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {stats.automations.logs.map((log) => {
+                      const totalSent = (log.pushSent || 0) + (log.emailSent || 0);
+                      const ctr = totalSent > 0 ? Math.round(((log.clicks || 0) / totalSent) * 100) : 0;
+                      return (
+                        <tr key={log._id} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="py-2.5 pr-3 font-mono text-[11px] text-zinc-300 whitespace-nowrap">
+                            {new Date(log.triggeredAt).toLocaleString()}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                log.triggerType === "streak_at_risk"
+                                  ? "bg-orange-500/15 text-orange-300 border border-orange-500/25"
+                                  : "bg-sky-500/15 text-sky-300 border border-sky-500/25"
+                              }`}
+                            >
+                              {log.triggerType === "streak_at_risk" ? "Streak at Risk" : "7-Day Win-Back"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono text-[10.5px] text-zinc-400 uppercase">
+                            {log.source}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-zinc-200">
+                            {log.targetedUsers}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-zinc-200">
+                            {log.pushSent}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-zinc-200">
+                            {log.emailSent}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono whitespace-nowrap">
+                            <span className="text-emerald-400 font-bold">{log.clicks || 0}</span>
+                            <span className="text-zinc-500 text-[10px] ml-1">({ctr}%)</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-10 text-center text-zinc-500 text-xs">
+                <Zap className="w-8 h-8 text-zinc-600 mx-auto mb-2 opacity-50" />
+                <p>No automated triggers have run yet.</p>
+                <p className="text-[11px] text-zinc-600 mt-1">
+                  Click &ldquo;Run Both&rdquo; above or schedule <code className="text-zinc-400">/api/cron/retention-notifications</code> daily.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

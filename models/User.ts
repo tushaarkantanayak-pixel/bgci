@@ -21,6 +21,8 @@ export interface IUser extends Document {
   createdAt: Date;
   lastActiveAt: Date;
   lastIp?: string;
+  lastStreakReminderAt?: Date;
+  lastWinbackAt?: Date;
 }
 
 const UserSchema: Schema<IUser> = new Schema({
@@ -44,6 +46,8 @@ const UserSchema: Schema<IUser> = new Schema({
   createdAt: { type: Date, default: Date.now },
   lastActiveAt: { type: Date, default: Date.now },
   lastIp: { type: String },
+  lastStreakReminderAt: { type: Date },
+  lastWinbackAt: { type: Date },
 });
 
 // Indexes for Leaderboard and Activity lookups

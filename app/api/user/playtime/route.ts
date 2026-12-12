@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { cookies } from "next/headers";
 import { authOptions } from "@/lib/auth";
 import dbConnect from "@/lib/mongodb";
 import User from "@/models/User";
@@ -110,18 +109,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, newPlaytime, xpAwarded });
     } else {
       // Guest tracking
-      const cookieStore = await cookies();
-      let guestId = cookieStore.get('guestId')?.value;
-      if (!guestId) {
-        guestId = crypto.randomUUID();
-        cookieStore.set('guestId', guestId, {
-          maxAge: 60 * 60 * 24 * 365,
-          path: '/',
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-        });
-      }
+      const { resolveGuestId } = await import('@/lib/guest');
+      const guestId = (await resolveGuestId(req, { createIfMissing: true }))!;
       
       const GuestSession = (await import('@/models/GuestSession')).default;
       const ip = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || req.headers.get("cf-connecting-ip") || "Unknown";

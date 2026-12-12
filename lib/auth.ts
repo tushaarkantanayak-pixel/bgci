@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import dbConnect from "./mongodb";
 import User from "@/models/User";
 import Otp from "@/models/Otp";
+import { mergeGuestSessionIntoUser, resolveGuestId } from "./guest";
 
 export const authOptions: NextAuthOptions = {
   session: {
@@ -127,6 +128,9 @@ export const authOptions: NextAuthOptions = {
           }
         }
 
+        const guestId = await resolveGuestId();
+        await mergeGuestSessionIntoUser(user._id, guestId);
+
         return {
           id: user._id.toString(),
           email: user.email,
@@ -205,6 +209,8 @@ export const authOptions: NextAuthOptions = {
               console.error("Failed to log Google login:", e);
             }
           }
+          const guestId = await resolveGuestId();
+          await mergeGuestSessionIntoUser(user.id, guestId);
           return true;
         } catch (error) {
           console.error("Error saving user during sign in", error);
