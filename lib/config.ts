@@ -19,6 +19,11 @@ export const SITE_CONFIG = {
     enabled: true,
     aadsSidebarUnitId: "2462468",
     aadsBannerUnitId: "2462468",
+    aadsUnitByHost: {
+      "bluebuff.in": "2465316",
+      "www.bluebuff.in": "2465316",
+      "games.bluebuff.in": "2462468",
+    } as Record<string, string>,
     fallbackText: "A Product from",
     fallbackUrl: "https://bluebuff.in",
   },

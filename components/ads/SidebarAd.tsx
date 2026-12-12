@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SITE_CONFIG } from "@/lib/config";
+import { useHostAdUnitId } from "./useHostAdUnitId";
 
 interface SidebarAdProps {
   unitId?: string;
@@ -11,11 +12,12 @@ interface SidebarAdProps {
 }
 
 export default function SidebarAd({
-  unitId = SITE_CONFIG.ads.aadsSidebarUnitId,
+  unitId,
   className = "",
   fallbackText = SITE_CONFIG.ads.fallbackText,
   fallbackUrl = SITE_CONFIG.ads.fallbackUrl,
 }: SidebarAdProps) {
+  const resolvedUnitId = useHostAdUnitId(unitId, SITE_CONFIG.ads.aadsSidebarUnitId);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
@@ -64,8 +66,8 @@ export default function SidebarAd({
             style={{ width: "100%", height: "54px", margin: "0 auto", position: "relative" }}
           >
             <iframe
-              data-aa={unitId}
-              src={`//acceptable.a-ads.com/${unitId}/?size=Adaptive`}
+              data-aa={resolvedUnitId}
+              src={`//acceptable.a-ads.com/${resolvedUnitId}/?size=Adaptive`}
               style={{
                 border: 0,
                 padding: 0,

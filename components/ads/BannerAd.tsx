@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SITE_CONFIG } from "@/lib/config";
 import { Sparkles } from "lucide-react";
+import { useHostAdUnitId } from "./useHostAdUnitId";
 
 interface BannerAdProps {
   unitId?: string;
@@ -12,11 +13,12 @@ interface BannerAdProps {
 }
 
 export default function BannerAd({
-  unitId = SITE_CONFIG.ads.aadsBannerUnitId,
+  unitId,
   className = "",
   fallbackText = SITE_CONFIG.ads.fallbackText,
   fallbackUrl = SITE_CONFIG.ads.fallbackUrl,
 }: BannerAdProps) {
+  const resolvedUnitId = useHostAdUnitId(unitId, SITE_CONFIG.ads.aadsBannerUnitId);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
@@ -62,8 +64,8 @@ export default function BannerAd({
           }`}
         >
           <iframe
-            data-aa={unitId}
-            src={`//acceptable.a-ads.com/${unitId}/?size=Adaptive`}
+            data-aa={resolvedUnitId}
+            src={`//acceptable.a-ads.com/${resolvedUnitId}/?size=Adaptive`}
             style={{
               border: 0,
               padding: 0,
