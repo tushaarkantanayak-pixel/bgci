@@ -2,49 +2,66 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { Mail, CheckCircle, XCircle, Loader2, ExternalLink } from "lucide-react";
+import { Mail, CheckCircle, Loader2, ExternalLink, BellRing, BellOff } from "lucide-react";
 import { SITE_CONFIG } from "@/lib/config";
+import {
+  isPushSupported,
+  getExistingSubscription,
+  subscribeUserToPush,
+  unsubscribeUserFromPush,
+} from "@/lib/push-client";
 
 export default function Footer() {
   const pathname = usePathname();
+  const [pushSupported, setPushSupported] = useState(false);
+  const [isSubscribed, setIsSubscribed] = useState(false);
+  const [loadingPush, setLoadingPush] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pathname?.startsWith("/admin")) return;
+    if (!isPushSupported()) return;
+    getExistingSubscription().then((sub) => {
+      setPushSupported(true);
+      setIsSubscribed(!!sub);
+    });
+  }, [pathname]);
+
   if (pathname?.startsWith("/admin")) return null;
 
   const currentYear = new Date().getFullYear();
   const siteName = SITE_CONFIG.name;
   const supportEmail = SITE_CONFIG.supportEmail;
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-  const [message, setMessage] = useState("");
 
-  const handleSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-    
-    setStatus("loading");
+  const handleToggleNotifications = async () => {
+    if (loadingPush) return;
+    setLoadingPush(true);
+    setPushFeedback(null);
+
     try {
-      const res = await fetch("/api/newsletter", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      
-      if (res.ok) {
-        setStatus("success");
-        setMessage(data.message);
-        setEmail("");
+      if (isSubscribed) {
+        const res = await unsubscribeUserFromPush();
+        if (res.success) {
+          setIsSubscribed(false);
+          setPushFeedback("Notifications muted");
+        } else {
+          setPushFeedback(res.error || "Could not mute notifications");
+        }
       } else {
-        setStatus("error");
-        setMessage(data.error || "Failed to subscribe");
+        const res = await subscribeUserToPush();
+        if (res.success) {
+          setIsSubscribed(true);
+          setPushFeedback("Notifications enabled!");
+        } else {
+          setPushFeedback(res.error || "Permission blocked in browser");
+        }
       }
-    } catch (err) {
-      setStatus("error");
-      setMessage("An unexpected error occurred");
+    } finally {
+      setLoadingPush(false);
+      setTimeout(() => setPushFeedback(null), 3000);
     }
-    
-    setTimeout(() => setStatus("idle"), 3000);
   };
 
   return (
@@ -112,27 +129,49 @@ export default function Footer() {
             </a>
           </div>
 
-          {/* Row 2: Newsletter + Social Icons */}
+          {/* Row 2: Push Notifications + Social Icons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 w-full">
-            {/* Newsletter */}
-            <form className="flex items-center gap-2 w-full sm:max-w-md" onSubmit={handleSubscribe}>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter email for game updates..."
-                className="bg-white/[0.05] border border-white/[0.08] focus:border-white/50 focus:ring-1 focus:ring-white/20 rounded-full px-4 py-2 text-xs text-white placeholder-zinc-500 flex-1 outline-none transition-all"
-                disabled={status === "loading"}
-                required
-              />
-              <button
-                type="submit"
-                disabled={status === "loading" || status === "success"}
-                className="bg-white hover:bg-zinc-200 disabled:bg-zinc-800 disabled:text-zinc-500 text-black px-4 py-2 rounded-full text-xs font-semibold transition-all flex items-center justify-center min-w-[80px] shadow-sm shrink-0"
-              >
-                {status === "loading" ? <Loader2 className="w-3.5 h-3.5 animate-spin text-black" /> : status === "success" ? <CheckCircle className="w-3.5 h-3.5 text-emerald-600" /> : "Subscribe"}
-              </button>
-            </form>
+            {/* Allow Notifications */}
+            {pushSupported ? (
+              <div className="flex items-center justify-between gap-3 w-full sm:max-w-md bg-white/[0.04] border border-white/[0.08] rounded-full pl-4 pr-1.5 py-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  {isSubscribed ? (
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  ) : (
+                    <BellRing className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  )}
+                  <span className="text-xs text-zinc-300 truncate">
+                    {pushFeedback ||
+                      (isSubscribed
+                        ? "Game drops & streak alerts active"
+                        : "Get streak bonuses & new game alerts")}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleNotifications}
+                  disabled={loadingPush}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
+                    isSubscribed
+                      ? "bg-white/[0.08] hover:bg-white/[0.14] text-zinc-200 border border-white/[0.1]"
+                      : "bg-white hover:bg-zinc-200 text-black shadow-sm"
+                  } disabled:opacity-60`}
+                >
+                  {loadingPush ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isSubscribed ? (
+                    <>
+                      <BellOff className="w-3.5 h-3.5" />
+                      <span>Mute</span>
+                    </>
+                  ) : (
+                    <span>Allow Notifications</span>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div />
+            )}
 
             {/* Social Icons */}
             <div className="flex items-center gap-2 shrink-0">
